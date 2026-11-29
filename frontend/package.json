@@ -1,0 +1,73 @@
+{
+  "name": "frontend",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=20",
+    "pnpm": ">=9"
+  },
+  "scripts": {
+    "preinstall": "node -e \"if(!/pnpm/.test(process.env.npm_execpath||'')){console.error('\\n\\u274C Usa pnpm: corepack enable && pnpm install\\n');process.exit(1)}\"",
+    "dev": "cross-env NODE_OPTIONS=--no-deprecation next dev --port 3000 --webpack",
+    "dev:clean": "rimraf .next\\dev\\lock && rimraf .next\\cache && cross-env NODE_OPTIONS=--no-deprecation next dev --port 3000 --webpack",
+    "build": "cross-env NODE_OPTIONS=--no-deprecation next build",
+    "start": "cross-env NODE_OPTIONS=--no-deprecation next start",
+    "lint": "eslint",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest --watch",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:debug": "playwright test --debug",
+    "test:all": "vitest run --coverage && playwright test",
+    "test:perf": "playwright test e2e/performance-benchmarks.spec.ts --reporter=list",
+    "test:perf:full": "playwright test e2e/performance-benchmarks.spec.ts e2e/auth.flow.spec.ts e2e/convocatorias.flow.spec.ts --reporter=list"
+  },
+  "browserslist": [
+    "defaults",
+    "not IE 11",
+    "not op_mini all",
+    "not dead",
+    "> 0.5%",
+    "last 2 versions",
+    "not ios_saf < 15"
+  ],
+  "dependencies": {
+    "@hello-pangea/dnd": "^18.0.1",
+    "@tanstack/react-query": "^5.100.14",
+    "axios": "^1.14.0",
+    "framer-motion": "^12.34.3",
+    "js-cookie": "^3.0.5",
+    "lucide-react": "^0.574.0",
+    "next": "16.2.6",
+    "next-themes": "^0.4.6",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-virtuoso": "^4.18.7",
+    "recharts": "^3.8.1",
+    "sharp": "^0.33.4",
+    "sileo": "^0.1.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.59.1",
+    "@tailwindcss/postcss": "^4",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/js-cookie": "^3.0.6",
+    "@types/node": "^20.19.33",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6.0.2",
+    "@vitest/coverage-v8": "^4.1.7",
+    "cross-env": "^10.1.0",
+    "eslint": "^9",
+    "eslint-config-next": "16.1.6",
+    "jsdom": "^29.1.1",
+    "tailwindcss": "^4",
+    "typescript": "5.9.3",
+    "vitest": "^4.1.7"
+  }
+}

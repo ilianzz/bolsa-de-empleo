@@ -1,0 +1,262 @@
+# ──────────────────────────────────────────────────────────────
+# Sistema Egresados – Hexagonal Políglota
+# docker-compose.yml – Stack completo
+# Uso:
+#   docker compose up -d --build
+#   docker compose logs -f gateway s1-core s2-connect s3-insight
+# ──────────────────────────────────────────────────────────────
+services:
+  # ── Infra compartida ──
+  postgres:
+    image: postgres:16-alpine
+    container_name: hex_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: egresados_hex
+      POSTGRES_USER: egresados
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-egresados_secret}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --locale=C"
+    ports: ["5432:5432"]
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    networks: [hex_net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U egresados -d egresados_hex"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongo:
+    image: mongo:7
+    container_name: hex_mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: BOLSA_EMPLEO_DB_UNIPMYO
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-local_mongo_root_password_change_me}
+      MONGODB_APP_USER: ${MONGO_APP_USER:-egresados_app}
+      MONGODB_APP_PASSWORD: ${MONGO_APP_PASSWORD:-local_mongo_app_password_change_me}
+    ports: ["127.0.0.1:27018:27017"]
+    volumes:
+      - mongo_data:/data/db
+      - ./infra/mongo/init/02-create-app-user.sh:/docker-entrypoint-initdb.d/02-create-app-user.sh:ro
+    networks: [hex_net]
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --username \"$${MONGO_INITDB_ROOT_USERNAME}\" --password \"$${MONGO_INITDB_ROOT_PASSWORD}\" --authenticationDatabase admin --eval \"db.adminCommand('ping').ok\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: hex_redis
+    restart: unless-stopped
+    ports: ["6379:6379"]
+    volumes: [redis_data:/data]
+    networks: [hex_net]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: hex_rabbit
+    restart: unless-stopped
+    ports:
+      - "5672:5672"
+      - "15672:15672" # management UI guest/guest
+    volumes: [rabbit_data:/var/lib/rabbitmq]
+    networks: [hex_net]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  # ── Servicios hexagonales ──
+  s1-core:
+    build:
+      context: ./services/s1-core
+      dockerfile: Dockerfile
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      mongo:    { condition: service_healthy }
+      redis:    { condition: service_started }
+      rabbitmq: { condition: service_started }
+    env_file: [./services/s1-core/.env]
+    environment:
+      POSTGRES_URL: ${S1_POSTGRES_URL:-postgresql+asyncpg://egresados:${POSTGRES_PASSWORD:-egresados_secret}@postgres:5432/egresados_hex}
+      MONGODB_URL: mongodb://${MONGO_APP_USER:-egresados_app}:${MONGO_APP_PASSWORD:-local_mongo_app_password_change_me}@mongo:27017/BOLSA_EMPLEO_DB_UNIPMYO?authSource=BOLSA_EMPLEO_DB_UNIPMYO
+      MONGODB_DB_NAME: BOLSA_EMPLEO_DB_UNIPMYO
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      S3_SERVICE_TOKEN: ${S3_SERVICE_TOKEN:-hex_s3_token_dev_32_chars_min}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-hex_s3_token_dev_32_chars_min}
+    ports: ["8000:8000"]
+    networks: [hex_net]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  s2-connect:
+    build:
+      context: ./services/s2-connect
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      mongo: { condition: service_healthy }
+      redis: { condition: service_started }
+      rabbitmq: { condition: service_started }
+    env_file: [./services/s2-connect/.env]
+    environment:
+      MONGODB_URL: mongodb://${MONGO_APP_USER:-egresados_app}:${MONGO_APP_PASSWORD:-local_mongo_app_password_change_me}@mongo:27017/BOLSA_EMPLEO_DB_UNIPMYO?authSource=BOLSA_EMPLEO_DB_UNIPMYO
+      MONGODB_DB_NAME: BOLSA_EMPLEO_DB_UNIPMYO
+      # En producción, usar S2_POSTGRES_URL con un rol PostgreSQL de solo lectura.
+      POSTGRES_URL: ${S2_POSTGRES_URL:-postgres://egresados:${POSTGRES_PASSWORD:-egresados_secret}@postgres:5432/egresados_hex}
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    ports: ["8001:8001"]
+    networks: [hex_net]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8001/api/v1/connect/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  s3-insight:
+    build:
+      context: ./services/s3-insight
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      mongo:    { condition: service_healthy }
+      rabbitmq: { condition: service_started }
+    env_file: [./services/s3-insight/.env]
+    environment:
+      POSTGRES_URL: ${S3_POSTGRES_URL:-postgres://egresados:${POSTGRES_PASSWORD:-egresados_secret}@postgres:5432/egresados_hex?sslmode=disable}
+      MONGODB_URL: mongodb://${MONGO_APP_USER:-egresados_app}:${MONGO_APP_PASSWORD:-local_mongo_app_password_change_me}@mongo:27017/BOLSA_EMPLEO_DB_UNIPMYO?authSource=BOLSA_EMPLEO_DB_UNIPMYO
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      PORT: "8002"
+      S3_SERVICE_TOKEN: ${S3_SERVICE_TOKEN:-hex_s3_token_dev_32_chars_min}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-hex_s3_token_dev_32_chars_min}
+    ports:
+      - "8002:8002"
+      - "8003:8003" # worker sidecar si se expone
+    networks: [hex_net]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8002/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  s3-worker:
+    build:
+      context: ./services/s3-insight/worker
+      dockerfile: Dockerfile.worker
+    container_name: hex_s3_worker
+    restart: unless-stopped
+    depends_on: [rabbitmq, s1-core]
+    env_file: [./services/s3-insight/.env]
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      S1_CORE_URL: http://s1-core:8000
+      S3_SERVICE_TOKEN: ${S3_SERVICE_TOKEN:-hex_s3_token_dev_32_chars_min}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-hex_s3_token_dev_32_chars_min}
+    networks: [hex_net]
+    command: ["python", "-m", "ia.worker"]
+
+  # ── Gateway + Frontend ──
+  gateway:
+    image: nginx:alpine
+    container_name: hex_gateway
+    restart: unless-stopped
+    depends_on:
+      s1-core: { condition: service_healthy }
+      s2-connect: { condition: service_healthy }
+      s3-insight: { condition: service_started }
+    ports: ["8081:80"]
+    volumes: ["./infra/gateway/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    networks: [hex_net]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # Frontend Next.js (gateway 8081)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: hex_frontend
+    restart: unless-stopped
+    depends_on:
+      gateway: { condition: service_healthy }
+    ports: ["3000:3000"]
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_HEX_ENABLED: "1"
+      NEXT_PUBLIC_GATEWAY_URL: "/api/v1"
+      GATEWAY_URL: http://gateway:80/api/v1
+      BACKEND_URL: http://gateway:80
+    networks: [hex_net]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  # ── Observabilidad ──
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: hex_prometheus
+    restart: unless-stopped
+    ports: ["9090:9090"]
+    volumes:
+      - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=15d"]
+    networks: [hex_net]
+    profiles: ["monitoring"]
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: hex_grafana
+    restart: unless-stopped
+    ports: ["3001:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infra/monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./infra/monitoring/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+    depends_on: [prometheus]
+    networks: [hex_net]
+    profiles: ["monitoring"]
+
+volumes:
+  pg_data:
+  mongo_data:
+  redis_data:
+  rabbit_data:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  hex_net:
+    driver: bridge

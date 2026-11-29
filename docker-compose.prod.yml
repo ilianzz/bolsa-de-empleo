@@ -1,0 +1,86 @@
+# docker-compose.prod.yml – Overrides producción Fase 5-6
+# Uso: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#      docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile monitoring up -d
+
+services:
+  s1-core:
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      APP_ENV: production
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY for production}
+      POSTGRES_URL: ${S1_POSTGRES_URL:?Set S1_POSTGRES_URL for production}
+      MONGODB_URL: mongodb://${MONGO_APP_USER:-egresados_app}:${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD for production}@mongo:27017/BOLSA_EMPLEO_DB_UNIPMYO?authSource=BOLSA_EMPLEO_DB_UNIPMYO
+      S3_SERVICE_TOKEN: ${S3_SERVICE_TOKEN:?Set S3_SERVICE_TOKEN for production}
+      SERVICE_TOKEN: ${S3_SERVICE_TOKEN:?Set S3_SERVICE_TOKEN for production}
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  s2-connect:
+    environment:
+      APP_ENV: production
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY for production}
+      POSTGRES_URL: ${S2_POSTGRES_URL:?Set S2_POSTGRES_URL for production}
+      MONGODB_URL: mongodb://${MONGO_APP_USER:-egresados_app}:${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD for production}@mongo:27017/BOLSA_EMPLEO_DB_UNIPMYO?authSource=BOLSA_EMPLEO_DB_UNIPMYO
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8001/api/v1/connect/health"]
+
+  s3-insight:
+    environment:
+      APP_ENV: production
+      GIN_MODE: release
+      POSTGRES_URL: ${S3_POSTGRES_URL:?Set S3_POSTGRES_URL for production}
+      MONGODB_URL: mongodb://${MONGO_APP_USER:-egresados_app}:${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD for production}@mongo:27017/BOLSA_EMPLEO_DB_UNIPMYO?authSource=BOLSA_EMPLEO_DB_UNIPMYO
+      S3_SERVICE_TOKEN: ${S3_SERVICE_TOKEN:?Set S3_SERVICE_TOKEN for production}
+      SERVICE_TOKEN: ${S3_SERVICE_TOKEN:?Set S3_SERVICE_TOKEN for production}
+
+  s3-worker:
+    environment:
+      S3_SERVICE_TOKEN: ${S3_SERVICE_TOKEN:?Set S3_SERVICE_TOKEN for production}
+      SERVICE_TOKEN: ${S3_SERVICE_TOKEN:?Set S3_SERVICE_TOKEN for production}
+
+  postgres:
+    # En prod, preferir un Postgres gestionado; el volumen local es fallback.
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD for production}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+  mongo:
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD for production}
+      MONGODB_APP_USER: ${MONGO_APP_USER:-egresados_app}
+      MONGODB_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD for production}
+
+  gateway:
+    # En prod, usar Kong image en vez de nginx si se requiere JWT central
+    # image: kong:3  # alternativa Fase 5+ (ver infra/kong/kong.yml)
+    ports:
+      - "80:80"
+
+  # Backups diarios PostgreSQL + MongoDB (perfil backup)
+  backup:
+    build:
+      context: .
+      dockerfile: scripts/Dockerfile.backup
+    container_name: hex_backup
+    restart: unless-stopped
+    volumes:
+      - ./backups:/backups
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: egresados_hex
+      PGUSER: egresados
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD for production}
+      MONGODB_URL: mongodb://${MONGO_APP_USER:-egresados_app}:${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD for production}@mongo:27017/BOLSA_EMPLEO_DB_UNIPMYO?authSource=BOLSA_EMPLEO_DB_UNIPMYO
+      BACKUP_DIR: /backups
+      BACKUP_RETENTION_DAYS: "30"
+    depends_on:
+      postgres: { condition: service_healthy }
+      mongo: { condition: service_healthy }
+    profiles: ["backup"]
+    networks: [hex_net]

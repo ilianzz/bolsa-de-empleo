@@ -1,0 +1,366 @@
+@import "tailwindcss";
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Manual de Identidad Visual UNIPUTUMAYO v01-2025
+   Light & Dark — tokens semánticos con contraste WCAG-friendly
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Canvas & superficies */
+  --background: #f4f2ee;
+  --foreground: #1a1a1a;
+  --surface: #ffffff;
+  --surface-muted: #f4f6f8;
+  --surface-strong: #ebe8e3;
+  --border-color: #d6d2ca;
+  --muted-foreground: #595957;
+  --input-background: #ffffff;
+  --placeholder: #7a7772;
+  --panel-bg: #faf8f4;
+
+  /* Marca oficial */
+  --primary-orange: #f5a51d;
+  --primary-blue: #18668f;
+  --primary-green: #80bf1f;
+  --primary-gray: #595957;
+  --color-light-gray: #b2b6b9;
+  --primary-dark: #18668f;
+  --section-gray: #f4f6f8;
+  --color-blue-uniputumayo: #050e1e;
+
+  /* Marca oscura */
+  --brand-dark: #003B2D;
+
+  /* Navegación & acentos - stronger contrast in light mode */
+  --nav-active-fg: var(--brand-dark);
+  --nav-active-bg: rgba(0, 59, 45, 0.10);
+  --nav-hover-bg: rgba(0, 59, 45, 0.06);
+  --accent: #f5a51d;
+  --accent-muted: rgba(245, 165, 29, 0.14);
+  --ring-color: rgba(24, 102, 143, 0.4);
+
+  /* Estados */
+  --success: #2d7a3a;
+  --success-bg: rgba(128, 191, 31, 0.15);
+  --danger: #c0392b;
+  --danger-bg: rgba(192, 57, 43, 0.1);
+}
+
+html.dark {
+  --background: #0d1b2a;
+  --foreground: #f0f4f8;
+  --surface: #1b2838;
+  --surface-muted: #243447;
+  --surface-strong: #2d4156;
+  --border-color: #3d5266;
+  --muted-foreground: #a8b5c4;
+  --input-background: #243447;
+  --placeholder: #8fa3b8;
+  --panel-bg: #213545;
+
+  --primary-gray: #d7dce2;
+  --color-light-gray: #8fa3b8;
+  --section-gray: #243447;
+
+  --nav-active-fg: #f5a51d;
+  --nav-active-bg: rgba(245, 165, 29, 0.16);
+  --nav-hover-bg: rgba(255, 255, 255, 0.06);
+  --accent: #f5a51d;
+  --accent-muted: rgba(245, 165, 29, 0.2);
+  --ring-color: rgba(128, 191, 31, 0.45);
+
+  --success: #80bf1f;
+  --success-bg: rgba(128, 191, 31, 0.18);
+  --danger: #f87171;
+  --danger-bg: rgba(248, 113, 113, 0.12);
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-4px); }
+  20%, 40%, 60%, 80% { transform: translateX(4px); }
+}
+
+.animate-fadeInUp {
+  animation: fadeInUp 0.6s ease-out forwards;
+  will-change: transform, opacity;
+}
+
+.animate-shake {
+  animation: shake 0.4s ease-in-out;
+}
+
+.hero-carousel {
+  position: relative;
+  height: 20rem;
+  background-color: var(--color-blue-uniputumayo);
+  overflow: hidden;
+}
+@media (min-width: 640px) {
+  .hero-carousel { height: 24rem; }
+}
+@media (min-width: 768px) {
+  .hero-carousel { height: 31.25rem; }
+}
+.hero-carousel img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary-orange: var(--primary-orange);
+  --color-primary-blue: var(--primary-blue);
+  --color-primary-green: var(--primary-green);
+  --color-primary-gray: var(--primary-gray);
+  --color-brand-light-gray: var(--color-light-gray);
+  --color-primary-dark: var(--primary-dark);
+  --color-section-gray: var(--section-gray);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-strong: var(--surface-strong);
+  --color-border: var(--border-color);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-blue-uniputumayo: var(--color-blue-uniputumayo);
+  --color-panel-bg: var(--panel-bg);
+  --color-brand-dark: var(--brand-dark);
+  --spacing-125: 31.25rem;
+  --spacing-150: 37.5rem;
+}
+
+html,
+body {
+  height: 100%;
+  min-height: 100%;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Base responsiva (mobile-first)
+   ═══════════════════════════════════════════════════════════════════════════ */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  /* evita scroll horizontal accidental en móvil sin romper elementos sticky */
+  overflow-x: clip;
+  /* respeta notch / barra de gestos en iOS y Android */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+img,
+video,
+svg,
+canvas {
+  max-width: 100%;
+}
+img,
+video {
+  height: auto;
+}
+/* palabras largas (correos, URLs, nombres) no deben ensanchar la página */
+p,
+h1,
+h2,
+h3,
+h4,
+li {
+  overflow-wrap: anywhere;
+}
+/* iOS hace zoom automático en inputs con fuente < 16px */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+/* objetivos táctiles más cómodos en pantallas táctiles */
+@media (pointer: coarse) {
+  .nav-item {
+    min-height: 44px;
+  }
+}
+/* contenedor genérico para tablas anchas dentro de tarjetas */
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+html:not(.dark) [class*="min-h-screen"][class*="bg-gray-50"]:not([data-keep-white]),
+html:not(.dark) [class*="min-h-screen"][class*="bg-white"]:not([data-keep-white]) {
+  background-color: var(--background) !important;
+}
+
+/* Navegación */
+.nav-item {
+  color: var(--muted-foreground);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.nav-item:hover {
+  color: var(--foreground);
+  background-color: var(--nav-hover-bg);
+}
+.nav-item-active {
+  color: var(--nav-active-fg) !important;
+  background-color: var(--nav-active-bg) !important;
+}
+.nav-item-active svg {
+  color: var(--nav-active-fg);
+}
+
+/* Adaptación automática de utilidades Tailwind legacy */
+html.dark [class*="bg-white"]:not([class*="bg-white/"]) {
+  background-color: var(--surface) !important;
+}
+html.dark [class*="bg-gray-50"],
+html.dark [class*="bg-slate-50"] {
+  background-color: var(--surface-muted) !important;
+}
+html.dark [class*="bg-gray-100"],
+html.dark [class*="bg-slate-100"],
+html.dark [class*="bg-gray-200"] {
+  background-color: var(--surface-strong) !important;
+}
+html.dark [class*="border-gray-50"],
+html.dark [class*="border-gray-100"],
+html.dark [class*="border-gray-200"],
+html.dark [class*="border-gray-300"],
+html.dark [class*="border-slate-100"],
+html.dark [class*="border-slate-200"] {
+  border-color: var(--border-color) !important;
+}
+html.dark [class*="text-gray-900"],
+html.dark [class*="text-gray-800"],
+html.dark [class*="text-gray-700"],
+html.dark [class*="text-slate-900"],
+html.dark [class*="text-slate-800"] {
+  color: var(--foreground) !important;
+}
+html.dark [class*="text-gray-600"],
+html.dark [class*="text-gray-500"],
+html.dark [class*="text-gray-400"],
+html.dark [class*="text-gray-300"],
+html.dark [class*="text-gray-200"],
+html.dark [class*="text-slate-600"],
+html.dark [class*="text-slate-500"] {
+  color: var(--muted-foreground) !important;
+}
+html.dark input,
+html.dark textarea,
+html.dark select {
+  background-color: var(--input-background) !important;
+  color: var(--foreground) !important;
+  border-color: var(--border-color) !important;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: var(--placeholder) !important;
+  opacity: 1;
+}
+html.dark input:focus,
+html.dark textarea:focus,
+html.dark select:focus {
+  border-color: var(--primary-blue) !important;
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring-color);
+}
+html.dark [class*="shadow-sm"],
+html.dark [class*="shadow-md"],
+html.dark [class*="shadow-lg"],
+html.dark [class*="shadow-xl"],
+html.dark [class*="shadow-2xl"] {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* Ring animado cuadrado con bordes redondeados (ver postulantes) */
+@keyframes ring-pulse-square {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 165, 29, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(245, 165, 29, 0.25);
+  }
+}
+.ring-pulse-square {
+  animation: ring-pulse-square 2s ease-in-out infinite;
+  border-radius: 0.5rem;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 10px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-foreground);
+}
+
+.custom-scrollbar-subtle::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar-subtle::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar-subtle::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted-foreground) 25%, transparent);
+  border-radius: 999px;
+}
+.custom-scrollbar-subtle::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--muted-foreground) 50%, transparent);
+}
+.custom-scrollbar-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 25%, transparent) transparent;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+[data-sileo-viewport] {
+  z-index: 9999 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
